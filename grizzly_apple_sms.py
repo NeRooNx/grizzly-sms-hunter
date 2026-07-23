@@ -54,7 +54,7 @@ PRICES_ONLY = False
 #                skips the sub-$1 phantom/burned tiers ($0.35/$0.5625/$0.875)
 #                while still accepting $1 (311), $3 (415), $8.86 (222), etc.
 MIN_PRICE = 0           # 0 = no floor (accept whatever price the provider charges)
-MAX_PRICE = 0           # 0 = no cap: omit maxPrice from the request so the
+MAX_PRICE = 3           # 0 = no cap: omit maxPrice from the request so the
                         # provider charges its real price; your balance is the
                         # only limit. Set a number to re-enable the cap.
 MAX_ATTEMPTS = 200
@@ -145,8 +145,10 @@ UNATTENDED_HOLD_SECONDS = 900   # 15 min: how long to hold a caught number for y
 # ntfy phone push (optional): get the free "ntfy" app, subscribe to a topic you
 # invent, and put it here. You'll get a push the instant a number is caught /
 # a code arrives — no need to watch the console. Empty = disabled.
-NTFY_TOPIC = ""                 # e.g. "grizzly-neroon-9f3a" (make it unguessable)
-NTFY_SERVER = "https://ntfy.sh"
+NTFY_TOPIC = "grizzlysms"                 # e.g. "grizzly-neroon-9f3a" (make it unguessable)
+NTFY_SERVER = "https://ntfy.r0chat.ch"
+NTFY_TOKEN = "tk_14txbnh9191swvakpocctslowqh4t"                 # Bearer token for ntfy auth (env: NTFY_TOKEN).
+                                # Leave empty for unauthenticated public topics.
 
 # SMS polling.
 POLL_INTERVAL = 5.0             # seconds between getStatus checks
@@ -740,10 +742,16 @@ def notify_push(title, message, priority="urgent"):
     if not topic:
         return
     try:
+        headers = {"Title": title, "Priority": priority, "Tags": "rotating_light"}
+        # Bearer token auth: config constant > env var > unauthenticated.
+        token = (NTFY_TOKEN.strip() or
+                 os.environ.get("NTFY_TOKEN", "").strip())
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
         _session.post(
             f"{NTFY_SERVER.rstrip('/')}/{topic}",
             data=message.encode("utf-8"),
-            headers={"Title": title, "Priority": priority, "Tags": "rotating_light"},
+            headers=headers,
             timeout=10,
         )
     except Exception as e:
